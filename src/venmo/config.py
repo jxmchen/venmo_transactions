@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import tomllib
 from dataclasses import dataclass, fields, replace
+from datetime import date
 from pathlib import Path
 from typing import Any, get_type_hints
 
@@ -37,9 +38,49 @@ class LifetimeConfig:
 
 
 @dataclass(frozen=True)
+class SynthConfig:
+    """How the synthetic data is made; synth/generator.py explains each step."""
+
+    scale: float
+    full_users: int
+    start: str
+    days: int
+    adoption_growth: float
+    activity_median: float
+    activity_sigma: float
+    lifetime_median_days: float
+    lifetime_sigma: float
+    lifetime_activity_link: float
+    influence: float
+    community_size_median: float
+    community_size_sigma: float
+    degree_median: float
+    degree_sigma: float
+    degree_activity_link: float
+    within_community: float
+    triadic_closure: float
+    category_weights: tuple[float, ...]
+    community_taste_concentration: float
+    user_taste_concentration: float
+    homophily: float
+    uncategorized_share: float
+    uncategorized_emoji_share: float
+    unlisted_share: float
+    emoji_only_share: float
+    mixed_share: float
+    emoji_use: tuple[float, ...]
+    second_category_share: float
+    celebration_share: float
+    emoji_zipf: tuple[float, ...]
+    charge_share: float
+    business_share: float
+
+
+@dataclass(frozen=True)
 class Config:
     run: RunConfig
     lifetime: LifetimeConfig
+    synth: SynthConfig
 
     def with_overrides(self, section: str, **values: Any) -> Config:
         """A checked copy with some values in one section replaced."""
@@ -123,14 +164,78 @@ def _section(cls: type, raw: dict[str, Any], name: str) -> Any:
     return cls(**{k: _convert(cls, k, v) for k, v in values.items()})
 
 
+def _valid_date(text: str) -> bool:
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def _check_ranges(cfg: Config) -> None:
-    life = cfg.lifetime
+    life, s = cfg.lifetime, cfg.synth
+    shares = [
+        s.within_community,
+        s.triadic_closure,
+        s.homophily,
+        s.uncategorized_share,
+        s.uncategorized_emoji_share,
+        s.unlisted_share,
+        s.emoji_only_share,
+        s.mixed_share,
+        s.second_category_share,
+        s.celebration_share,
+        s.charge_share,
+        s.business_share,
+    ]
     problems = [
         msg
         for bad, msg in [
             (not 0 <= cfg.run.seed < 2**32, "[run] seed must be in [0, 2**32)"),
             (not 7 <= life.month_days <= 31, "[lifetime] month_days must be 7 to 31"),
             (not 2 <= life.months <= 36, "[lifetime] months must be 2 to 36"),
+            (not 0 < s.scale <= 1, "[synth] scale must be in (0, 1]"),
+            (s.full_users < 1000, "[synth] full_users must be at least 1000"),
+            (not _valid_date(s.start), "[synth] start must be a date (YYYY-MM-DD)"),
+            (
+                s.days < 2 * life.months * life.month_days,
+                "[synth] days must cover at least two lifetimes",
+            ),
+            (
+                min(s.activity_median, s.lifetime_median_days, s.degree_median) <= 0,
+                "[synth] medians must be positive",
+            ),
+            (
+                min(s.activity_sigma, s.lifetime_sigma, s.degree_sigma, s.community_size_sigma) < 0,
+                "[synth] sigmas can't be negative",
+            ),
+            (s.community_size_median < 2, "[synth] community_size_median must be at least 2"),
+            (
+                not all(-1 < x < 1 for x in (s.lifetime_activity_link, s.degree_activity_link)),
+                "[synth] links must be in (-1, 1)",
+            ),
+            (not all(0 <= x <= 1 for x in shares), "[synth] shares must be in [0, 1]"),
+            (s.emoji_only_share + s.mixed_share > 1, "[synth] emoji_only + mixed can't exceed 1"),
+            (
+                len(s.category_weights) != 9 or min(s.category_weights) <= 0,
+                "[synth] category_weights needs 9 positive weights",
+            ),
+            (
+                min(s.community_taste_concentration, s.user_taste_concentration) <= 0,
+                "[synth] taste concentrations must be positive",
+            ),
+            (
+                len(s.emoji_zipf) != 9 or min(s.emoji_zipf) < 0,
+                "[synth] emoji_zipf needs 9 non-negative exponents",
+            ),
+            (
+                len(s.emoji_use) != 9 or min(s.emoji_use) < 0,
+                "[synth] emoji_use needs 9 non-negative multipliers",
+            ),
+            (
+                (s.emoji_only_share + s.mixed_share) * max(s.emoji_use) > 1,
+                "[synth] (emoji_only + mixed) x emoji_use can't exceed 1",
+            ),
         ]
         if bad
     ]

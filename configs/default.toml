@@ -10,3 +10,56 @@ seed = 2026
 month_days = 30
 # activity is counted over a user's first 12 lifetime months (days 0 to 359)
 months = 12
+
+[synth]
+# Synthetic data (synth/generator.py explains each step). Calibrated so that at
+# full scale the data matches the aggregates the 2020 notebook printed
+# (synth/calibration.py); `scale` shrinks the number of users.
+scale = 0.05
+full_users = 7_000_000
+start = "2016-01-01"
+days = 1096
+# more users join later: join-day density proportional to exp(growth * day / days)
+adoption_growth = 1.5
+# payments a user starts per active day: log-normal
+activity_median = 0.0028
+activity_sigma = 1.0
+# days a user stays active: log-normal, longer for more active users
+lifetime_median_days = 120.0
+lifetime_sigma = 1.6
+lifetime_activity_link = 0.5
+# the planted effect: rate and lifetime x exp(influence x friends' z)
+influence = 0.3
+# communities of log-normal size; friendships mostly within them
+community_size_median = 20.0
+community_size_sigma = 1.0
+degree_median = 20.0
+degree_sigma = 0.8
+degree_activity_link = 0.8
+within_community = 0.85
+triadic_closure = 0.3
+# true category weights, in dictionary priority order:
+# cash, utility, transportation, travel, event, activity, food, illegal_sarcasm, people
+category_weights = [0.014, 0.150, 0.082, 0.033, 0.027, 0.129, 0.337, 0.054, 0.170]
+# lower = communities' (and users') tastes differ more from the average
+community_taste_concentration = 2.0
+user_taste_concentration = 5.0
+# weight of the community's tastes in a user's tastes (the rest: the average)
+homophily = 0.7
+# payments with no true category, and how many of those are a lone emoji
+uncategorized_share = 0.34
+uncategorized_emoji_share = 0.25
+# categorized payments described only with words the dictionary doesn't list
+unlisted_share = 0.10
+# description styles of the remaining categorized payments
+emoji_only_share = 0.32
+mixed_share = 0.22
+# how much more (or less) often each category is described with emojis, same order
+emoji_use = [1.0, 0.7, 0.8, 1.0, 1.3, 0.6, 1.1, 1.0, 0.5]
+second_category_share = 0.08
+# categorized payments with a 🎉 added (2020's 🎉 count is too high for Event alone)
+celebration_share = 0.012
+# popularity of a category's emojis falls as 1 / rank^emoji_zipf, same order
+emoji_zipf = [1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.7, 1.0, 0.5]
+charge_share = 0.15
+business_share = 0.003

@@ -29,3 +29,13 @@ def test_a_folder_as_config_is_a_clean_error(
 ) -> None:
     assert cli.main(["--config", str(tmp_path), "config"]) == 1
     assert capsys.readouterr().err.startswith("error:")
+
+
+def test_generate_makes_both_variants_and_checks_calibration(
+    small_config_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["--config", str(small_config_file), "generate"]) == 0
+    out = capsys.readouterr().out
+    assert "main:" in out
+    assert "no-influence:" in out
+    assert "calibration:" in out

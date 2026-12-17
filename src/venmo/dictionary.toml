@@ -1,0 +1,65 @@
+# The category dictionary: words and emojis that put a payment description in a
+# category. Written for this project (the 2020 course dictionaries can't be
+# published); same nine categories as 2020.
+#
+# Matching is on whole tokens: lower-cased words, and emojis as full grapheme
+# clusters (so a family emoji or a flag is one token). A word or emoji may
+# appear in only one category; loading refuses duplicates.
+#
+# `priority` breaks ties when a description matches several categories equally
+# often: the lower number wins. Specific categories come first, People (mostly
+# faces and generic words) last.
+
+[categories.cash]
+label = "Cash"
+priority = 1
+words = ["cash", "atm", "bank", "withdrawal", "deposit", "loan", "owe", "debt", "change", "venmo", "transfer", "money", "payback"]
+emojis = []
+
+[categories.utility]
+label = "Utility"
+priority = 2
+words = ["rent", "bill", "bills", "utilities", "electric", "electricity", "water", "internet", "wifi", "cable", "phone", "insurance", "netflix", "spotify", "hulu", "subscription", "groceries", "laundry", "cleaning", "heat", "trash", "comcast"]
+emojis = ["💸", "💡", "🔌", "📺", "⚡", "🏠", "🧾", "📱", "🚿", "🧻"]
+
+[categories.transportation]
+label = "Transportation"
+priority = 3
+words = ["uber", "lyft", "cab", "taxi", "ride", "rides", "gas", "parking", "bart", "train", "bus", "metro", "toll", "carpool", "airport", "car", "bike", "scooter", "shuttle"]
+emojis = ["🚗", "🚕", "🚖", "🚌", "🚆", "🚇", "⛽", "🚲", "🛴", "🚘"]
+
+[categories.travel]
+label = "Travel"
+priority = 4
+words = ["trip", "travel", "flight", "flights", "hotel", "airbnb", "vacation", "beach", "tahoe", "vegas", "camping", "cabin", "lodging", "hostel", "cruise", "ski", "roadtrip", "nola"]
+emojis = ["✈️", "🏖", "🏔", "⛺", "🌴", "🗺", "🏨", "🧳", "🇫🇷", "🇲🇽"]
+
+[categories.event]
+label = "Event"
+priority = 5
+words = ["birthday", "bday", "party", "wedding", "gift", "present", "christmas", "xmas", "halloween", "anniversary", "graduation", "shower", "celebration", "tickets", "ticket", "concert", "festival", "reunion"]
+emojis = ["🎉", "🎂", "🎁", "🎈", "🎄", "🎊", "🥳", "💍", "🎃", "🎫"]
+
+[categories.activity]
+label = "Activity"
+priority = 6
+words = ["golf", "bowling", "game", "games", "movie", "movies", "gym", "yoga", "soccer", "basketball", "football", "tennis", "climbing", "league", "fantasy", "poker", "karaoke", "club", "show", "museum", "nfl", "volleyball"]
+emojis = ["⚽", "🏀", "🏈", "🎳", "🎬", "🎮", "🏋", "🎤", "🎾", "🎲", "⛳", "🎭"]
+
+[categories.food]
+label = "Food"
+priority = 7
+words = ["food", "dinner", "lunch", "breakfast", "brunch", "pizza", "sushi", "tacos", "burrito", "burgers", "coffee", "drinks", "beer", "beers", "wine", "bar", "chipotle", "thai", "ramen", "pho", "boba", "snacks", "takeout", "dessert", "icecream", "bbq", "chinese", "indian", "wings", "bagels", "donuts", "cocktails"]
+emojis = ["🍕", "🍻", "🍷", "🍔", "🍣", "🌮", "☕", "🍺", "🍜", "🍩", "🍦", "🥑", "🍟", "🌯", "🍝", "🥂", "🍸", "🍗", "🥞", "🍱"]
+
+[categories.illegal_sarcasm]
+label = "Illegal/Sarcasm"
+priority = 8
+words = ["drugs", "weed", "ransom", "bribe", "hitman", "laundering", "contraband", "smuggling", "heist", "kidney", "blackmail", "hush", "bail", "crimes", "illegal", "sketchy"]
+emojis = []
+
+[categories.people]
+label = "People"
+priority = 9
+words = ["friend", "friends", "roommate", "roomie", "mom", "dad", "bro", "sis", "babe", "love", "family", "buddy", "dude", "girl", "boy", "baby", "squad", "bestie"]
+emojis = ["😀", "😂", "😍", "😘", "🤣", "😎", "😊", "🤗", "😜", "👯", "💕", "👨‍👩‍👧", "🥰", "😅", "🙌"]
