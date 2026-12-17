@@ -77,10 +77,36 @@ class SynthConfig:
 
 
 @dataclass(frozen=True)
+class ModelConfig:
+    """Q4: models and their evaluation."""
+
+    folds: int
+    bootstrap: int
+    oracle_replicates: int
+    glm_alpha: float
+    hgb_learning_rate: float
+    hgb_max_iter: int
+    hgb_max_leaf_nodes: int
+    hgb_min_samples_leaf: int
+
+
+@dataclass(frozen=True)
+class TruthConfig:
+    """Q5: recovering the planted influence."""
+
+    scale: float
+    seeds: int
+    levels: tuple[float, ...]
+    points: int
+
+
+@dataclass(frozen=True)
 class Config:
     run: RunConfig
     lifetime: LifetimeConfig
     synth: SynthConfig
+    model: ModelConfig
+    truth: TruthConfig
 
     def with_overrides(self, section: str, **values: Any) -> Config:
         """A checked copy with some values in one section replaced."""
@@ -173,7 +199,7 @@ def _valid_date(text: str) -> bool:
 
 
 def _check_ranges(cfg: Config) -> None:
-    life, s = cfg.lifetime, cfg.synth
+    life, s, m, tr = cfg.lifetime, cfg.synth, cfg.model, cfg.truth
     shares = [
         s.within_community,
         s.triadic_closure,
@@ -236,6 +262,22 @@ def _check_ranges(cfg: Config) -> None:
                 (s.emoji_only_share + s.mixed_share) * max(s.emoji_use) > 1,
                 "[synth] (emoji_only + mixed) x emoji_use can't exceed 1",
             ),
+            (not 2 <= m.folds <= 20, "[model] folds must be 2 to 20"),
+            (m.bootstrap < 100, "[model] bootstrap needs at least 100 resamples"),
+            (m.oracle_replicates < 1, "[model] oracle_replicates must be at least 1"),
+            (m.glm_alpha < 0, "[model] glm_alpha can't be negative"),
+            (not 0 < m.hgb_learning_rate <= 1, "[model] hgb_learning_rate must be in (0, 1]"),
+            (
+                min(m.hgb_max_iter, m.hgb_max_leaf_nodes - 1, m.hgb_min_samples_leaf) < 1,
+                "[model] hgb sizes must be positive (max_leaf_nodes at least 2)",
+            ),
+            (not 0 < tr.scale <= 1, "[truth] scale must be in (0, 1]"),
+            (tr.seeds < 2, "[truth] seeds must be at least 2"),
+            (
+                len(tr.levels) < 3 or 0.0 not in tr.levels or min(tr.levels) < 0,
+                "[truth] levels need 0 and at least two positive levels",
+            ),
+            (not 1 <= tr.points <= life.months - 1, "[truth] points must be 1 to months - 1"),
         ]
         if bad
     ]

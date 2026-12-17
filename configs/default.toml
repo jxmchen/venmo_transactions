@@ -63,3 +63,29 @@ celebration_share = 0.012
 emoji_zipf = [1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.7, 1.0, 0.5]
 charge_share = 0.15
 business_share = 0.003
+
+[model]
+# cross-validation folds, by user
+folds = 5
+# paired bootstrap resamples (over users) for intervals
+bootstrap = 500
+# payment simulations averaged for the oracle (the generator's expected count);
+# simulation noise adds at most 1 / oracle_replicates to its mean deviance
+oracle_replicates = 200
+# Poisson regression: L2 penalty on standardized features
+glm_alpha = 0.0001
+# gradient-boosted trees, Poisson loss
+hgb_learning_rate = 0.05
+hgb_max_iter = 300
+hgb_max_leaf_nodes = 31
+hgb_min_samples_leaf = 40
+
+[truth]
+# smaller datasets for the truth-recovery study (fraction of full_users)
+scale = 0.02
+# replicate datasets per influence level (seeds run.seed + 1, + 2, ...)
+seeds = 8
+# influence levels, as multiples of [synth] influence
+levels = [0.0, 0.5, 1.0]
+# prediction points t = 0 .. points - 1 averaged for the social gain
+points = 6

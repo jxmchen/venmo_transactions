@@ -131,10 +131,12 @@ def features(
         out: pl.DataFrame = con.sql(query).pl()
     finally:
         con.close()
+    # DuckDB's sum() is a DECIMAL: cast first, then divide (dividing decimals rounds)
     return out.with_columns(
         pl.col(
             "friends", "friends_of_friends", "friends_payments", "friends_payments_to_date"
-        ).cast(pl.Int64),
+        ).cast(pl.Int64)
+    ).with_columns(
         (pl.col("friends_payments") / pl.col("friends").clip(lower_bound=1)).alias(
             "friends_payments_mean"
         ),

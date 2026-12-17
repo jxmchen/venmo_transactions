@@ -142,6 +142,21 @@ def test_social_features_on_a_small_story() -> None:
     assert t1["friends_payments"] == 1  # day 45 is in month 1 (days 30-59); day 35 is with 1
     assert t1["friends_payments_to_date"] == 2
     assert t1["friends_share_food"] == 0.5
+    assert t1["friends_payments_mean"] == 1.0
+    assert all(f.schema[c] == pl.Int64 for c in ("friends", "friends_payments"))
+
+
+def test_friends_payments_mean_is_a_true_ratio() -> None:
+    cfg = config.load().lifetime
+    # user 1 has three friends; one of them pays someone else twice in month 0: mean 2/3
+    t = _transactions([(1, 2, 0), (1, 3, 0), (1, 4, 0), (2, 9, 3), (2, 9, 4), (7, 8, 700)])
+    c = pl.DataFrame({"story_id": list(range(1, 7)), "category": ["none"] * 6})
+    st = lifetime.stack(t, c)
+    first = lifetime.users(st, D0 + timedelta(days=1000), cfg)
+    pts = social.points(first.filter(pl.col("user") == 1), cfg)
+    f = social.features(pts, st, network.friendships(t), ("food",)).filter(pl.col("t") == 0)
+    assert f["friends_payments_mean"].item() == pytest.approx(2 / 3)
+    assert f.schema["friends_payments_mean"] == pl.Float64
 
 
 def test_social_features_match_a_brute_force_recount(small_cfg: config.Config) -> None:

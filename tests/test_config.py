@@ -62,7 +62,9 @@ def test_bad_toml_names_the_file(tmp_path: Path) -> None:
 
 def test_overrides_are_checked() -> None:
     cfg = config.load()
-    assert cfg.with_overrides("lifetime", months=6).lifetime.months == 6
+    assert cfg.with_overrides("lifetime", months=8).lifetime.months == 8
+    with pytest.raises(config.ConfigError, match=r"points must be"):
+        cfg.with_overrides("lifetime", months=6)  # fewer prediction points than [truth] uses
     with pytest.raises(config.ConfigError, match="months must be"):
         cfg.with_overrides("lifetime", months=0)
     with pytest.raises(config.ConfigError, match="unknown"):
@@ -77,3 +79,22 @@ def test_a_value_where_a_section_belongs_is_refused(tmp_path: Path) -> None:
     text = config.CONFIG_FILE.read_text().replace("[run]\nseed = 2026", "run = 5")
     with pytest.raises(config.ConfigError, match="must be a section"):
         config.load(_write(tmp_path, text))
+
+
+@pytest.mark.parametrize(
+    ("section", "values", "message"),
+    [
+        ("model", {"folds": 1}, "folds"),
+        ("model", {"bootstrap": 10}, "bootstrap"),
+        ("model", {"hgb_learning_rate": 0.0}, "learning_rate"),
+        ("model", {"hgb_max_leaf_nodes": 1}, "hgb sizes"),
+        ("truth", {"seeds": 1}, "seeds"),
+        ("truth", {"levels": [0.5, 1.0]}, "levels"),
+        ("truth", {"points": 0}, "points"),
+    ],
+)
+def test_model_and_truth_settings_are_checked(
+    section: str, values: dict[str, object], message: str
+) -> None:
+    with pytest.raises(config.ConfigError, match=message):
+        config.load().with_overrides(section, **values)
