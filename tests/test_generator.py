@@ -117,6 +117,21 @@ def test_payments_pick_only_active_friends() -> None:
     assert ((day >= 100) & (day <= 150)).all()
 
 
+def test_categories_do_not_drift_over_a_payers_payments(ds: generator.Dataset) -> None:
+    # tastes are fixed, so a payer's first and second halves have the same mix
+    t = (
+        ds.transactions.join(ds.true_categories, on="story_id")
+        .filter(pl.col("true_category") != dictionary.UNCATEGORIZED)
+        .sort("datetime")
+        .with_columns(
+            (pl.int_range(pl.len()).over("user1") >= pl.len().over("user1") / 2).alias("late")
+        )
+    )
+    food = t.group_by("late").agg((pl.col("true_category") == "food").mean()).sort("late")
+    early, late = food["true_category"].to_list()
+    assert abs(early - late) < 0.03
+
+
 def test_the_network_is_clean(ds: generator.Dataset) -> None:
     f = ds.friendships
     assert (f["user_a"] < f["user_b"]).all()

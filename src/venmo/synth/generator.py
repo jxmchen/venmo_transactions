@@ -400,7 +400,7 @@ def generate(cfg: SynthConfig, seed: int, *, influence: float | None = None) -> 
     rp = r["payments"]
     payer, payee, day = payments(lat, rp)
 
-    # true categories from the payer's tastes (a payer's payments are exchangeable)
+    # true categories from the payer's tastes
     n_paid = np.bincount(payer, minlength=lat.n)
     per_user = rp.multinomial(n_paid, lat.taste)
     by_payer = (
@@ -408,7 +408,9 @@ def generate(cfg: SynthConfig, seed: int, *, influence: float | None = None) -> 
         if len(payer)
         else np.zeros(0, dtype=np.int64)
     )
-    rank = np.argsort(payer, kind="stable")
+    # deal each payer's categories out in random order: payments are sorted by time,
+    # so a fixed order would make categories drift over a user's lifetime
+    rank = np.lexsort((rp.random(len(payer)), payer))
     category = np.empty(len(payer), dtype=np.int64)
     category[rank] = by_payer
     uncategorized = rp.random(len(payer)) < cfg.uncategorized_share
