@@ -22,7 +22,7 @@ Because the generator is ours, every user's **true** parameters are known: their
 ## Questions
 
 1. **What do people pay for?** Classify each description into one of nine categories with a word and emoji dictionary. Report category shares, the share of emoji-only descriptions, the top emojis, and how often the dictionary is wrong or silent, measured against the generator's true categories.
-2. **How do spending profiles change over a user's first year?** For each lifetime month, the average category shares among users **active that month**, next to the 2020-style average over all users, in which a churned user counts as zero. The 2020 notebook correctly said its fall was churn but only plotted the all-user average, so the behaviour of users who stay was never shown.
+2. **How do spending profiles change over a user's first year?** For each lifetime month, the average category shares among users **active that month** (any payment), next to the 2020-style average over all users, in which a user with no payment that month counts as zero. As in 2020, uncategorized payments are a category of their own, so an active user's shares add up to 1 and the all-users shares add up to the share of users active that month. The 2020 notebook correctly said its fall was churn but only plotted the all-user average, so the behaviour of users who stay was never shown.
 3. **What does the payment network look like?** Degree distribution, clustering, communities, PageRank, and homophily: do friends spend alike, compared with the same network with categories shuffled?
 4. **How early can a user's future activity be predicted?** At the end of lifetime month *t*, predict the number of transactions in months *t*+1 to 11, from four nested feature sets:
    1. recency and frequency;
@@ -35,7 +35,7 @@ Because the generator is ours, every user's **true** parameters are known: their
 
 - **Lifetime.** A user's lifetime starts on their first transaction as payer or payee. Lifetime month *m* is days 30*m* to 30*m* + 29 (`[lifetime] month_days`). The horizon is months 0 to 11 (`[lifetime] months = 12`), days 0 to 359 (`months × month_days − 1`).
   - The 2020 notebook used `ceil(days / 30)`, which made month 0 the first day only.
-- **Eligible users.** Only users whose first transaction is at least `months × month_days` days before the end of the data. Users who joined later can't be followed for a full year (right-censoring); including them would make late joiners look like churners. The 2020 notebook included them.
+- **Eligible users.** Only users whose first `months × month_days` days (the first day included) all fall on or before the last day of the data. Users who joined later can't be followed for a full year (right-censoring); including them would make late joiners look like churners. The 2020 notebook included them.
   - **Left-censoring.** Real data has users who were active before the sample starts and look like new joiners. The generator has no activity before its first day, so there is none here; on real data, users first seen in an initial burn-in period would be dropped.
 - **A user's transactions** are those where they are payer or payee, as in 2020.
 - **Friends** at a date: users with at least one transaction with the user on or before that date, in either direction. **Friends of friends:** friends of friends, excluding the user and their friends.

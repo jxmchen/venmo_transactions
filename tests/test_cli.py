@@ -39,3 +39,20 @@ def test_generate_makes_both_variants_and_checks_calibration(
     assert "main:" in out
     assert "no-influence:" in out
     assert "calibration:" in out
+
+
+def test_categorize_and_describe_run_end_to_end(
+    small_config_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from venmo import config, store
+
+    args = ["--config", str(small_config_file)]
+    assert cli.main([*args, "generate", "--variant", "main"]) == 0
+    assert cli.main([*args, "describe"]) == 1  # nothing categorized yet
+    assert "error:" in capsys.readouterr().err
+    assert cli.main([*args, "categorize", "--variant", "main"]) == 0
+    assert cli.main([*args, "describe"]) == 0
+    assert "consistency check" in capsys.readouterr().out
+    r = store.load("describe", config.load(small_config_file))
+    assert {"profile_by_month", "activity_by_month", "confusion"} <= set(r.tables)
+    assert 0 < r.facts["eligible_users"] < r.facts["users"]
