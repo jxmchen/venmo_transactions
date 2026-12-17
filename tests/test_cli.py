@@ -56,3 +56,8 @@ def test_categorize_and_describe_run_end_to_end(
     r = store.load("describe", config.load(small_config_file))
     assert {"profile_by_month", "activity_by_month", "confusion"} <= set(r.tables)
     assert 0 < r.facts["eligible_users"] < r.facts["users"]
+    assert cli.main([*args, "network"]) == 0
+    assert "communities" in capsys.readouterr().out
+    n = store.load("network", config.load(small_config_file))
+    assert {"degree_distribution", "homophily", "ego_nodes", "ego_edges"} <= set(n.tables)
+    assert 0 < n.facts["community_agreement"]["nmi"] <= 1

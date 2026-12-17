@@ -15,7 +15,16 @@ from pathlib import Path
 
 import polars as pl
 
-from . import categorize, config, data, dictionary, lifetime, store, tracking
+from . import (
+    categorize,
+    config,
+    data,
+    dictionary,
+    lifetime,
+    network,
+    store,
+    tracking,
+)
 from .stats import rate
 from .synth import calibration
 
@@ -95,12 +104,7 @@ def _cmd_describe(cfg: config.Config, _: argparse.Namespace) -> int:
     with tracking.track("describe", cfg) as run:
         transactions = data.load(cfg, "main")
         run.data_sha256 = data.meta("main")["transactions_sha256"]
-        saved = store.load("categorize-main", cfg)
-        if saved.inputs.get("main") != run.data_sha256:
-            raise store.StaleResultsError(
-                "categories were saved for other main data: run `uv run venmo categorize`"
-            )
-        classified = saved.tables["classified"]
+        classified = _classified(cfg, "main", run.data_sha256)
         truth = data.load(cfg, "main", "true_categories")
         confusion, accuracy = categorize.accuracy(classified, truth)
         stacked = lifetime.stack(transactions, classified)
@@ -146,8 +150,104 @@ def _cmd_describe(cfg: config.Config, _: argparse.Namespace) -> int:
     return 0
 
 
+def _classified(cfg: config.Config, variant: str, sha256: str) -> pl.DataFrame:
+    saved = store.load(f"categorize-{variant}", cfg)
+    if saved.inputs.get(variant) != sha256:
+        raise store.StaleResultsError(
+            f"categories were saved for other {variant} data: run `uv run venmo categorize`"
+        )
+    return saved.tables["classified"]
+
+
+MIX_MIN_PAYMENTS = 3
+
+
+def _cmd_network(cfg: config.Config, _: argparse.Namespace) -> int:
+    d = dictionary.load()
+    seed = cfg.run.seed
+    with tracking.track("network", cfg) as run:
+        transactions = data.load(cfg, "main")
+        run.data_sha256 = data.meta("main")["transactions_sha256"]
+        classified = _classified(cfg, "main", run.data_sha256)
+        planted = data.load(cfg, "main", "users")
+        graph = network.build(network.pairs(transactions))
+        stats = network.global_stats(graph, seed)
+        agreement = network.community_agreement(graph, planted, seed)
+        mix = network.mixes(lifetime.stack(transactions, classified), d.keys, MIX_MIN_PAYMENTS)
+        homophily = network.homophily(graph, mix, d.keys, seed)
+        # ground truth on the same users: the generator's tastes, without payment noise
+        tastes = planted.join(mix.select("user"), on="user").select(
+            "user", *[pl.col(f"taste_{k}").alias(k) for k in d.keys]
+        )
+        true_h = network.homophily(graph, tastes, d.keys, seed, shuffles=2)
+        homophily = homophily.join(
+            true_h.select("category", pl.col("observed").alias("true_tastes")), on="category"
+        )
+        # the effect size depends on how many payments a mix rests on
+        stacked = lifetime.stack(transactions, classified)
+        threshold = pl.DataFrame(
+            [
+                {
+                    "min_payments": k,
+                    "users": h["users"][0],
+                    "assortativity": float(h["observed"].mean()),  # type: ignore[arg-type]
+                }
+                for k in (1, 3, 10)
+                for h in [
+                    network.homophily(
+                        graph, network.mixes(stacked, d.keys, k), d.keys, seed, shuffles=2
+                    )
+                ]
+            ]
+        )
+        centre = network.pick_ego(graph, seed)
+        nodes, edges = network.ego(graph, centre)
+        nodes = nodes.join(
+            mix.select(
+                "user",
+                pl.concat_list(list(d.keys)).list.arg_max().alias("top"),
+            ).with_columns(pl.col("top").replace_strict(dict(enumerate(d.keys)), default=None)),
+            on="user",
+            how="left",
+        ).rename({"top": "top_category"})
+        facts = {
+            **stats,
+            "community_agreement": agreement,
+            "ego_user": centre,
+            "mix_min_payments": MIX_MIN_PAYMENTS,
+        }
+        path = store.save(
+            "network",
+            cfg,
+            {
+                "degree_distribution": network.degree_distribution(graph),
+                "homophily": homophily,
+                "homophily_by_threshold": threshold,
+                "ego_nodes": nodes,
+                "ego_edges": edges,
+            },
+            facts,
+            inputs={"main": run.data_sha256},
+        )
+        run.output(path)
+        run.log(**stats, nmi=agreement["nmi"])
+    print(
+        f"{stats['users']:,} users, {stats['friendships']:,} friendships "
+        f"(mean {stats['mean_degree']:.1f} friends); clustering {stats['average_clustering']:.3f}; "
+        f"{stats['largest_component_share']:.1%} in the largest component"
+    )
+    gap = float((homophily["observed"] - homophily["shuffled_mean"]).mean())  # type: ignore[arg-type]
+    print(
+        f"{stats['communities']:,} communities (modularity {stats['modularity']:.2f}); "
+        f"against the planted ones ARI {agreement['ari']:.2f}, purity {agreement['purity']:.2f}"
+        f", completeness {agreement['completeness']:.2f}; friends' spending mixes correlate "
+        f"{gap:+.3f} more than in shuffled networks"
+    )
+    return 0
+
+
 # Stages run by `venmo all`, in order.
-PIPELINE: tuple[str, ...] = ("generate", "categorize", "describe")
+PIPELINE: tuple[str, ...] = ("generate", "categorize", "describe", "network")
 
 
 def _cmd_all(cfg: config.Config, args: argparse.Namespace) -> int:
@@ -164,6 +264,7 @@ STAGES: dict[str, tuple[Command, str]] = {
     "generate": (_cmd_generate, "make the synthetic datasets and check their calibration"),
     "categorize": (_cmd_categorize, "put every payment in a category (Q1)"),
     "describe": (_cmd_describe, "categories, emojis, dictionary accuracy, profiles (Q1, Q2)"),
+    "network": (_cmd_network, "the payment network: structure, communities, homophily (Q3)"),
     "all": (_cmd_all, "run every stage in order"),
 }
 

@@ -55,7 +55,7 @@ Because the generator is ours, every user's **true** parameters are known: their
 - **Users with no categorized transactions** get shares of 0 and an indicator, `share_uncategorized = 1`, rather than undefined shares.
 - **Exact features.** Friends, friends of friends and friends' activity are computed exactly as of the prediction day.
 - **Snapshot features.** PageRank, clustering and communities are computed on **weekly** calendar snapshots of the network: all transactions up to the end of a week. Each prediction point uses the latest snapshot on or before its date, so these never see the future, but can be up to 6 days stale.
-  - A user not yet in the latest snapshot (possible at *t* = 0) gets an indicator and zeros.
+  - A user not yet in the latest snapshot would get an indicator and zeros. With 30-day months and weekly snapshots this can't happen (the first prediction point is 29 days after a user's first payment), so the code checks it instead of carrying a constant feature.
   - PageRank sums to 1 over the whole network, so it shrinks as the network grows. It is reported as N × PageRank (1 = average), which is comparable across snapshots.
 
 ## Models and evaluation
@@ -105,4 +105,13 @@ Nothing in the results. Bugs, and settings that turn out to be impossible to run
 
 ## Deviations
 
-None yet.
+Each change from the plan above, and why. None was made after seeing a model result.
+
+1. **Homophily: shuffled network, not shuffled categories.** The comparison network rewires the friendships at random while keeping every user's number of friends (degree-preserving), instead of shuffling categories between users. Both have an expected assortativity near 0; rewiring also keeps the degree sequence, so the gap is what the network's structure adds. *Why:* a stricter null for the same question.
+2. **Homophily: payer-side mixes, users with 3 or more categorized payments.** A payment between two friends counts in both of their transactions, so mixes built from both sides make friends look alike by construction (on the main data: 0.23 with both sides, 0.07 with payer side only). Users with fewer than 3 payments have no meaningful mix. *Why:* the first version measured the double counting, not homophily.
+3. **Leiden: 5 passes, not run to convergence.** Same modularity (0.908 on the main data) in a fifth of the time, over ~150 weekly snapshots. *Why:* run time.
+4. **Oracle by simulation.** The expected count is the average over `[model] oracle_replicates` re-simulations of the payments from the hidden state, not a closed form. It reuses the generator's own rules (a payee must be an active friend; a payment with none is dropped), so it can't drift from them. Simulation noise adds about 1.5 / replicates to its mean deviance (about 0.008 with 200). *Why:* a closed form would re-implement the generator, a second place for bugs.
+5. **Friends' spending profile: pooled, payer side.** The friends' mix pools the payments they made (summed over friends, so busier friends weigh more), rather than averaging each friend's mix. Payer side only, as in deviation 2. *Why:* a friend with one payment would otherwise weigh as much as one with fifty; and received payments describe a third party's spending.
+6. **Communities: ARI as the headline, with baselines.** NMI rewards many small communities (every user alone scores 0.84 against the planted communities, above Leiden's 0.68), so the report leads with ARI and gives purity, completeness and NMI's baselines. *Why:* NMI alone overstated the agreement.
+7. **Homophily is reported as a test, next to the truth.** Observed mixes are noisy estimates of tastes, so their assortativity understates homophily, and its size depends on the minimum number of payments. The report gives the true tastes' assortativity on the same users and the value at three thresholds.
+8. **Generator fixes before any model was fitted** (found in review): payees are now friends active at the time of payment (before, 45% of payments reached users who hadn't joined yet); the influence averages over friends whose active periods overlap the user's and keeps the expected volume equal with and without it; categories are dealt in random order within a payer (before, they drifted over a user's lifetime). Calibration was re-tuned after each.
