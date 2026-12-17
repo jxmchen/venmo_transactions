@@ -1,3 +1,11 @@
-# Venmo Transactions Analytics using RFM, Spending Behaviors and Social Networks
+# Venmo transactions: spending, social networks and early activity prediction
 
-Analyzed over 7 million transactions using PySpark. Built predictive models with RFM framework, spending behaviors, and social network features. This project solves large scale problem in Spark and leverages the Spark ML-lib to investigate the how many transactions an user would have given above features.
+*Rebuild in progress. The original 2020 course notebook is in [original-2020/](original-2020/), with a list of the problems the rebuild fixes. The plan is in [docs/analysis_plan.md](docs/analysis_plan.md).*
+
+All data in this project is synthetic: the real payments can't be published. Results are illustrative.
+
+```bash
+uv sync
+uv run venmo --help
+uv run pytest
+```

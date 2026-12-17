@@ -1,0 +1,12 @@
+# Every setting the project uses. The resolved config is saved with each run;
+# `venmo --config <file>` uses another file. Nothing is hard-coded in the code.
+# docs/analysis_plan.md explains each one.
+
+[run]
+seed = 2026
+
+[lifetime]
+# lifetime month m covers days 30m to 30m + 29 after a user's first transaction
+month_days = 30
+# activity is counted over a user's first 12 lifetime months (days 0 to 359)
+months = 12
