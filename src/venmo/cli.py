@@ -25,6 +25,7 @@ from . import (
     model,
     network,
     oracle,
+    spark_engine,
     store,
     tracking,
     truth,
@@ -447,6 +448,46 @@ def _cmd_truth(cfg: config.Config, _: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_spark(cfg: config.Config, _: argparse.Namespace) -> int:
+    """Not in `venmo all`: it needs the spark extra and Java 17 or 21."""
+    import time
+
+    keys = dictionary.load().keys
+    with tracking.track("spark", cfg) as run:
+        transactions = data.load(cfg, "main")
+        run.data_sha256 = data.meta("main")["transactions_sha256"]
+        classified = _classified(cfg, "main", run.data_sha256)
+        saved = store.load("model-main", cfg)
+        main = saved.tables["features"]
+        start = time.perf_counter()
+        spark = spark_engine.features(transactions, classified, keys, cfg.lifetime)
+        seconds = time.perf_counter() - start
+        both = main.join(spark, on=["user", "t"], suffix="_spark", how="inner")
+        compared = [c for c in spark.columns if c not in {"user", "t"}]
+        worst = {
+            c: float(
+                (both[c].cast(pl.Float64) - both[f"{c}_spark"].cast(pl.Float64)).abs().max()  # type: ignore[arg-type]
+            )
+            for c in compared
+        }
+        facts = {
+            "rows_main": main.height,
+            "rows_spark": spark.height,
+            "rows_matched": both.height,
+            "seconds": seconds,
+            "max_abs_difference": worst,
+        }
+        path = store.save("spark", cfg, {}, facts, inputs={"main": run.data_sha256})
+        run.output(path)
+    biggest = max(worst.values())
+    same = spark.height == main.height == both.height and biggest < 1e-9
+    print(
+        f"Spark: {spark.height:,} rows in {seconds:.0f} s; {len(compared)} columns, largest "
+        f"difference from the main engine {biggest:.1e} -> {'parity' if same else 'MISMATCH'}"
+    )
+    return 0 if same else 1
+
+
 # Stages run by `venmo all`, in order.
 PIPELINE: tuple[str, ...] = ("generate", "categorize", "describe", "network", "model", "truth")
 
@@ -468,6 +509,7 @@ STAGES: dict[str, tuple[Command, str]] = {
     "network": (_cmd_network, "the payment network: structure, communities, homophily (Q3)"),
     "model": (_cmd_model, "predict future activity; baselines, oracle, comparisons (Q4)"),
     "truth": (_cmd_truth, "does the method recover the planted influence? (Q5)"),
+    "spark": (_cmd_spark, "the same features in PySpark: parity with the main engine"),
     "all": (_cmd_all, "run every stage in order"),
 }
 
@@ -494,6 +536,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         store.StaleResultsError,
         OSError,
         ValueError,
+        spark_engine.SparkUnavailableError,
     ) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

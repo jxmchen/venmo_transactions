@@ -45,6 +45,7 @@ ignore = ["N803", "N806"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+"src/venmo/spark_engine.py" = ["S608"]
 "notebooks/**" = ["E501", "B905", "S101", "RUF001"]
 
 [tool.mypy]

@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from venmo import config, store
+from venmo import config, store, tracking
 
 
 def test_results_round_trip() -> None:
@@ -84,3 +84,17 @@ def test_inputs_are_recorded() -> None:
     cfg = config.load()
     store.save("demo", cfg, {}, {}, inputs={"transactions": "abc"})
     assert store.load("demo", cfg).inputs == {"transactions": "abc"}
+
+
+def test_spark_and_drawing_do_not_mark_results_stale(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = config.load()
+    before = store.fingerprint(cfg)
+    real = tracking.versions
+
+    def other() -> dict[str, str | None]:
+        return real() | {"pyspark": "0.0.1", "graphframes-py": None, "matplotlib": "0.1"}
+
+    monkeypatch.setattr(store, "versions", other)
+    assert store.fingerprint(cfg) == before
+    monkeypatch.setattr(store, "versions", lambda: real() | {"polars": "0.0.1"})
+    assert store.fingerprint(cfg) != before

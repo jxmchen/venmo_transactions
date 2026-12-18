@@ -40,6 +40,7 @@ PACKAGES = [
     "regex",
     "scikit-learn",
     "pyspark",
+    "graphframes-py",
     "scipy",
     "matplotlib",
 ]

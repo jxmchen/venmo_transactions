@@ -83,3 +83,14 @@ def test_feature_sets_are_nested() -> None:
         assert set(sets[small]) < set(sets[big])
     assert "share_food" not in sets["spending"]
     assert "friends_share_food" not in sets["friends"]
+
+
+def test_categories_must_be_keys_or_uncategorized() -> None:
+    from venmo import social
+
+    keys = ("food", "travel")
+    social.check_categories(pl.DataFrame({"category": ["food", "none"]}), keys)
+    with pytest.raises(ValueError, match="aren't keys"):
+        social.check_categories(pl.DataFrame({"category": ["food", "rent"]}), keys)
+    with pytest.raises(ValueError, match="null"):
+        social.check_categories(pl.DataFrame({"category": ["food", None]}), keys)

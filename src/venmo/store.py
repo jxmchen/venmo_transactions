@@ -27,6 +27,11 @@ SOURCE_DIR = Path(__file__).resolve().parent
 # Code that only presents saved results; changing it can't change them. (cli.py is
 # not here: its stage commands decide part of what each stage saves.)
 PRESENTATION_ONLY = {"report"}
+# The Spark engine feeds only the `spark` stage, which recomputes its parity check
+# each run: installing the optional extra must not mark the main results stale.
+SPARK_ONLY = {"spark_engine"}
+SPARK_PACKAGES = {"pyspark", "graphframes-py"}
+NOT_COMPUTING = SPARK_PACKAGES | {"matplotlib"}  # matplotlib only draws the report
 
 
 class StaleResultsError(RuntimeError):
@@ -40,12 +45,13 @@ def fingerprint(cfg: config.Config) -> str:
         if not path.is_file() or path.suffix not in {".py", ".toml"}:
             continue
         rel = path.relative_to(SOURCE_DIR)
-        if rel.parts[0] in PRESENTATION_ONLY or rel.stem in PRESENTATION_ONLY:
+        if rel.parts[0] in PRESENTATION_ONLY or rel.stem in PRESENTATION_ONLY | SPARK_ONLY:
             continue
         h.update(rel.as_posix().encode())
         h.update(path.read_bytes())
     # versions of the libraries that compute results (not of dev tools)
-    h.update(json.dumps(versions(), sort_keys=True).encode())
+    computing = {k: v for k, v in versions().items() if k not in NOT_COMPUTING}
+    h.update(json.dumps(computing, sort_keys=True).encode())
     return h.hexdigest()[:16]
 
 

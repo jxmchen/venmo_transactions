@@ -122,6 +122,7 @@ def build(
 
     Also carries first_date and cutoff, for the join-cohort split and the oracle.
     """
+    social.check_categories(classified, categories)
     stacked = lifetime.stack(transactions, classified)
     last = lifetime.end_date(transactions)
     first = lifetime.users(stacked, last, cfg)

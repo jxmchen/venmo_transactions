@@ -26,8 +26,31 @@ import duckdb
 import polars as pl
 
 from .config import LifetimeConfig
+from .dictionary import UNCATEGORIZED
 
 _IDENTIFIER = re.compile(r"[a-z][a-z0-9_]*")
+
+
+def check_categories(classified: pl.DataFrame, categories: tuple[str, ...]) -> None:
+    """Every payment is one of the keys or uncategorized, never null.
+
+    Both engines count "categorized" as "not uncategorized"; this keeps that the
+    same as "one of the keys".
+    """
+    allowed = {*categories, UNCATEGORIZED}
+    seen = classified["category"]
+    if seen.null_count():
+        raise ValueError("some payments have no category (null)")
+    bad = sorted(set(seen.unique().to_list()) - allowed)
+    if bad:
+        raise ValueError(f"categories that aren't keys: {bad}")
+
+
+def check_keys(categories: tuple[str, ...]) -> None:
+    """Category keys go into SQL text: allow only lower-case identifiers."""
+    bad = [k for k in categories if _IDENTIFIER.fullmatch(k) is None]
+    if bad:
+        raise ValueError(f"category keys must be lower-case identifiers: {bad}")
 
 
 def points(first: pl.DataFrame, cfg: LifetimeConfig) -> pl.DataFrame:
@@ -60,9 +83,7 @@ def features(
     categories: tuple[str, ...],
 ) -> pl.DataFrame:
     """One row per (user, t) in `pts` with the social features above."""
-    bad = [k for k in categories if _IDENTIFIER.fullmatch(k) is None]
-    if bad:  # they are written into the SQL below
-        raise ValueError(f"category keys must be lower-case identifiers: {bad}")
+    check_keys(categories)  # they are written into the SQL below
     edges = pl.concat(
         [
             friendships.select(pl.col("a").alias("u"), pl.col("b").alias("f"), "since"),
