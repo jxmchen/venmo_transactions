@@ -83,7 +83,8 @@ def _seed_user_means(rows: pl.DataFrame) -> dict[int, tuple[np.ndarray, np.ndarr
     """seed -> (sum of gains per user, rows per user)."""
     out = {}
     for (s,), part in rows.partition_by("seed", as_dict=True).items():
-        by_user = part.group_by("user").agg(pl.col("gain").sum(), pl.len())
+        # sorted: the resample indices must pick the same users on every run
+        by_user = part.group_by("user").agg(pl.col("gain").sum(), pl.len()).sort("user")
         out[int(s)] = (by_user["gain"].to_numpy(), by_user["len"].to_numpy().astype(np.float64))
     return out
 

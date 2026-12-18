@@ -124,3 +124,15 @@ def test_the_oracle_uses_the_datas_own_conventions(small_cfg: config.Config) -> 
     assert both.height > 1000
     assert both.filter(pl.col("payments") != pl.col("payments_right")).is_empty()
     assert both.null_count().sum_horizontal().item() == 0
+
+
+def test_the_verdict_does_not_depend_on_row_order() -> None:
+    rows = _rows(effect=0.05)
+    shuffled = rows.sample(fraction=1.0, shuffle=True, seed=1)
+    a = truth.judge(rows, resamples=100, seed=0)
+    b = truth.judge(shuffled, resamples=100, seed=0)
+    for x, y in zip(a, b, strict=True):
+        assert (x.contrast_lo, x.contrast_hi) == pytest.approx(
+            (y.contrast_lo, y.contrast_hi), rel=1e-12
+        )
+        assert x.table["lo"].to_list() == pytest.approx(y.table["lo"].to_list(), rel=1e-12)

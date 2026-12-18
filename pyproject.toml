@@ -51,7 +51,7 @@ ignore = ["N803", "N806"]
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
 module = ["sklearn.*", "scipy.*", "igraph.*", "pyspark.*", "graphframes.*", "emoji.*", "regex.*"]

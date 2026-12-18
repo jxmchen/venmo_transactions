@@ -488,8 +488,27 @@ def _cmd_spark(cfg: config.Config, _: argparse.Namespace) -> int:
     return 0 if same else 1
 
 
+def _cmd_report(cfg: config.Config, args: argparse.Namespace) -> int:
+    from .report import figures, results
+
+    out = args.out if getattr(args, "out", None) else config.DOCS_DIR
+    saved = {name: store.load(name, cfg) for name in results.STAGES}
+    paths = figures.draw_all(saved, out / "figures")
+    (out / "results.md").write_text(results.render(saved), encoding="utf-8")
+    print(f"{len(paths)} figures and results.md -> {out}")
+    return 0
+
+
 # Stages run by `venmo all`, in order.
-PIPELINE: tuple[str, ...] = ("generate", "categorize", "describe", "network", "model", "truth")
+PIPELINE: tuple[str, ...] = (
+    "generate",
+    "categorize",
+    "describe",
+    "network",
+    "model",
+    "truth",
+    "report",
+)
 
 
 def _cmd_all(cfg: config.Config, args: argparse.Namespace) -> int:
@@ -509,6 +528,7 @@ STAGES: dict[str, tuple[Command, str]] = {
     "network": (_cmd_network, "the payment network: structure, communities, homophily (Q3)"),
     "model": (_cmd_model, "predict future activity; baselines, oracle, comparisons (Q4)"),
     "truth": (_cmd_truth, "does the method recover the planted influence? (Q5)"),
+    "report": (_cmd_report, "figures (light and dark) and docs/results.md"),
     "spark": (_cmd_spark, "the same features in PySpark: parity with the main engine"),
     "all": (_cmd_all, "run every stage in order"),
 }
@@ -522,6 +542,10 @@ def parser() -> argparse.ArgumentParser:
         stage = sub.add_parser(name, help=help_text)
         if name in {"generate", "categorize", "model"}:
             stage.add_argument("--variant", choices=sorted(data.VARIANTS), help="only this one")
+        if name in {"report", "all"}:
+            stage.add_argument(
+                "--out", type=Path, help="write the report here instead of docs/ (CI uses data/)"
+            )
     return p
 
 

@@ -7,6 +7,7 @@ instead of halfway through a run. Overrides go through the same checks.
 
 from __future__ import annotations
 
+import os
 import tomllib
 from dataclasses import dataclass, fields, replace
 from datetime import date
@@ -14,8 +15,10 @@ from pathlib import Path
 from typing import Any, get_type_hints
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CONFIG_FILE = PROJECT_ROOT / "configs" / "default.toml"
-DATA_DIR = PROJECT_ROOT / "data"
+# environment overrides, for CI's smoke run and for trying small settings without
+# touching the saved results under data/
+CONFIG_FILE = Path(os.environ.get("VENMO_CONFIG", PROJECT_ROOT / "configs" / "default.toml"))
+DATA_DIR = Path(os.environ.get("VENMO_DATA_DIR", PROJECT_ROOT / "data"))
 RUNS_DIR = DATA_DIR / "runs"
 DOCS_DIR = PROJECT_ROOT / "docs"
 

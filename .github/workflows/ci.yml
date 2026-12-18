@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+
+      - name: Install (without the spark extra)
+        run: uv sync --locked
+
+      - name: Format
+        run: uv run ruff format --check .
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Types
+        run: uv run mypy
+
+      - name: Tests (the Spark tests skip without the extra)
+        run: uv run pytest
+
+  # The whole pipeline end to end at 1% of the users, with fewer replicates and
+  # seeds. Everything goes under $RUNNER_TEMP, never over data/ or docs/.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # the runner context isn't allowed in a job's env, so set these in a step
+      - name: Paths under the runner's temp directory
+        run: |
+          echo "VENMO_CONFIG=$RUNNER_TEMP/smoke.toml" >> "$GITHUB_ENV"
+          echo "VENMO_DATA_DIR=$RUNNER_TEMP/venmo" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Small settings
+        run: uv run python scripts/smoke_config.py "$VENMO_CONFIG"
+
+      - name: Whole pipeline
+        run: uv run venmo all --out "$RUNNER_TEMP/report"
+
+      - name: Notebook executes from scratch
+        run: uv run python scripts/run_notebook.py "$RUNNER_TEMP/venmo_report.ipynb"
+
+      - name: Committed report and notebook untouched
+        run: |
+          git diff --exit-code -- docs notebooks
+          test -z "$(git status --porcelain -- docs notebooks)"
+
+  # The PySpark + GraphFrames engine against the main one. GraphFrames' Java
+  # library comes from Maven Central on first use; the Ivy cache keeps it.
+  spark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ivy2.5.2
+          key: ivy-${{ runner.os }}-${{ hashFiles('src/venmo/spark_engine.py') }}
+          restore-keys: ivy-${{ runner.os }}-
+
+      - name: Install with the spark extra
+        run: uv sync --locked --extra spark
+
+      - name: Parity tests (fail, don't skip, if Spark can't run)
+        env:
+          REQUIRE_SPARK: "1"
+        run: uv run --no-sync pytest -m spark

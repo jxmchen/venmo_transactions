@@ -98,6 +98,7 @@ Because the generator is ours, every user's **true** parameters are known: their
 - **Main engine: Polars + DuckDB.** Polars for dataframes; DuckDB SQL where windows and as-of joins read more clearly.
 - **Showcase engine: PySpark + GraphFrames.** The same features, and a parity test requiring the Spark features to equal the main engine's on the same data.
 - **Leiden communities** are computed only in the main engine (igraph). Spark has no equivalent, so the parity test excludes them.
+- **The other snapshot metrics** (clustering, weighted PageRank and community size in weekly snapshots) are also main-engine only; see deviation 11.
 
 ## What would change the plan
 
@@ -121,3 +122,4 @@ Each change from the plan above, and why. None was made after seeing a model res
    - **Which scheme decides.** The plan didn't say. Both validation schemes must pass for "recovered"; one passing is "mixed".
    - **Levels.** At least three levels are required, so the "middle level in order" part of the rule can't pass vacuously.
 10. **A mean baseline.** The pace baseline does worse than predicting the average target, so the share of the gap to the oracle closed is also reported from a mean baseline (the training users' mean at each *t*). Pace remains the pre-registered reference.
+11. **Spark parity covers every feature except the weekly snapshot metrics** (clustering, weighted PageRank, community size). The Spark engine computes the target, recency and frequency, spending and all exact friend features, which must equal the main engine's to 1e-12. On the graph side it checks GraphFrames degrees and clustering against igraph on the full network instead of re-running the snapshots. Made while building step 6, after the results were seen; it changes no result.
