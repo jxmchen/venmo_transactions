@@ -5,6 +5,8 @@ uv run python scripts/build_notebook.py && uv run python scripts/run_notebook.py
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 import nbformat
@@ -206,6 +208,8 @@ def main() -> None:
     }
     NOTEBOOK.parent.mkdir(parents=True, exist_ok=True)
     nbformat.write(nb, NOTEBOOK)  # type: ignore[no-untyped-call]
+    # the cells above are written by hand; CI checks the notebook's format too
+    subprocess.run([sys.executable, "-m", "ruff", "format", "-q", str(NOTEBOOK)], check=True)  # noqa: S603
     print(f"wrote {NOTEBOOK}")
 
 
